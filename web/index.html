@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080a12" />
+    <meta name="description" content="Nova Game Hub brings your installed Steam games, library, store, and downloads together in one cinematic desktop launcher." />
+    <title>Nova Game Hub — Your games, in orbit</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="ps5-style.css" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='20' fill='%2388a4ff'/%3E%3Cpath d='M18 45V19h8l14 16V19h7v26h-8L25 29v16z' fill='%23090b14'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div class="site-shell">
+      <header class="topbar">
+        <a class="brand" href="#top" aria-label="Nova Game Hub home">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>NOVA<span class="brand-light">/</span></span>
+        </a>
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="demo.html">Try the demo</a>
+          <a href="#features">Features</a>
+          <a href="#get-started">Get started</a>
+        </nav>
+        <a class="nav-download" href="https://github.com/korehacks/Nova-Game-Hub/releases/download/beta/Nova.Game.Hub.zip">
+          <span>Download beta</span><span aria-hidden="true">↗</span>
+        </a>
+      </header>
+
+      <main id="top">
+        <section class="hero section-wrap">
+          <div class="hero-copy reveal">
+            <div class="release-pill"><span class="live-dot"></span> PUBLIC BETA <span class="pill-divider"></span> WINDOWS</div>
+            <h1>Your games.<br /><span>In orbit.</span></h1>
+            <p class="hero-lede">A calmer, more cinematic home for your PC games. Your installed Steam library, store, and downloads—together in one controller-ready hub.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="https://github.com/korehacks/Nova-Game-Hub/releases/download/beta/Nova.Game.Hub.zip">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
+                Download for Windows <span class="button-arrow">↗</span>
+              </a>
+              <a class="button button-quiet" href="demo.html">Try the UI <span aria-hidden="true">↗</span></a>
+            </div>
+            <div class="hero-meta"><span><b>FREE</b> beta build</span><span class="meta-separator"></span><span>ZIP <span class="muted">·</span> Windows</span><span class="meta-separator"></span><span>Steam library companion</span></div>
+            <div class="control-strip" aria-label="Keyboard and controller support">
+              <span class="control-strip-label">BUILT FOR THE SOFA</span>
+              <span class="control-hint"><kbd>←</kbd><kbd>→</kbd><i>Navigate</i></span>
+              <span class="control-hint"><kbd>Enter</kbd><i>Select</i></span>
+              <span class="control-hint"><kbd>G</kbd><kbd>L</kbd><kbd>S</kbd><kbd>D</kbd><i>Tabs</i></span>
+            </div>
+          </div>
+
+          <div class="hero-stage reveal" id="experience" aria-label="Preview of Nova Game Hub">
+            <div class="stage-grid" aria-hidden="true"></div>
+            <div class="orbit orbit-a" aria-hidden="true"></div>
+            <div class="orbit orbit-b" aria-hidden="true"></div>
+            <div class="stage-glow" aria-hidden="true"></div>
+            <div class="float-chip chip-library"><span class="chip-icon">▦</span><span><b>Your library</b><small>All in one place</small></span></div>
+            <div class="float-chip chip-ready"><span class="ready-dot"></span><span><b>Controller ready</b><small>Built for the couch</small></span></div>
+            <div class="preview-frame">
+              <div class="preview-topline"><span class="window-dots"><i></i><i></i><i></i></span><span>NOVA GAME HUB</span><span class="preview-live"><i></i> LIVE</span></div>
+              <img src="assets/nova-preview.jpeg" alt="Nova Game Hub home screen showing the installed game library and Cyberpunk 2077" />
+              <div class="preview-reflection" aria-hidden="true"></div>
+            </div>
+            <div class="stage-caption"><span>01 / HOME</span><span>YOUR LIBRARY, REIMAGINED</span></div>
+          </div>
+          <div class="scroll-cue" aria-hidden="true"><span></span> SCROLL TO EXPLORE</div>
+        </section>
+
+        <section class="intro section-wrap reveal" id="features">
+          <div class="section-kicker"><span>THE NOVA EXPERIENCE</span><span class="kicker-line"></span><span>01 — 03</span></div>
+          <div class="intro-heading">
+            <h2>Less launcher.<br /><em>More living room.</em></h2>
+            <p>Built for the moment you sit down, pick up a controller, and just want to play. Nova makes your PC feel a little more like a console—without getting in the way of your games.</p>
+          </div>
+          <div class="feature-grid">
+            <article class="feature-card feature-card-large">
+              <div class="feature-visual visual-library" aria-hidden="true"><div class="mini-stack"><i></i><i></i><i></i><i></i></div><div class="mini-glow"></div><span class="visual-label">LIBRARY / 01</span></div>
+              <div class="feature-copy"><span class="feature-index">01</span><h3>Your installed games.<br />Nothing extra.</h3><p>Jump straight into the Steam games already on your PC. Your library stays focused, tidy, and ready.</p></div>
+            </article>
+            <article class="feature-card">
+              <div class="feature-visual visual-store" aria-hidden="true"><div class="store-orb"><span>STORE</span></div><span class="visual-label">DISCOVER / 02</span></div>
+              <div class="feature-copy"><span class="feature-index">02</span><h3>Discover without<br />the detour.</h3><p>Browse Steam, search the catalogue, and start installs from inside Nova.</p></div>
+            </article>
+            <article class="feature-card">
+              <div class="feature-visual visual-play" aria-hidden="true"><div class="controller-shape"><span></span><i></i><b></b></div><span class="visual-label">PLAY / 03</span></div>
+              <div class="feature-copy"><span class="feature-index">03</span><h3>Made for the<br />couch.</h3><p>Navigate with a controller or keyboard. Fullscreen, focused, and ready when you are.</p></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="download-section section-wrap reveal" id="get-started">
+          <div class="download-card">
+            <div class="download-orb" aria-hidden="true"></div>
+            <div class="download-content">
+              <div class="section-kicker"><span>YOUR NEXT SESSION STARTS HERE</span></div>
+              <h2>Make room<br />for <em>one more game.</em></h2>
+              <p>Get the Nova public beta for Windows. Download the ZIP, extract it, and launch the app.</p>
+              <a class="button button-primary button-big" href="https://github.com/korehacks/Nova-Game-Hub/releases/download/beta/Nova.Game.Hub.zip">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
+                Download Nova <span class="button-arrow">↗</span>
+              </a>
+              <div class="download-note"><span class="download-note-dot"></span>Windows beta <span>·</span> Hosted on GitHub Releases</div>
+            </div>
+            <div class="download-mark" aria-hidden="true"><span>N</span><i></i></div>
+          </div>
+        </section>
+
+        <section class="steps section-wrap reveal">
+          <div class="section-kicker"><span>UP AND RUNNING</span><span class="kicker-line"></span><span>02 — 03</span></div>
+          <div class="steps-row">
+            <article><span class="step-number">01</span><h3>Download</h3><p>Grab the Nova beta ZIP from GitHub Releases.</p></article>
+            <article><span class="step-number">02</span><h3>Extract</h3><p>Unzip the folder somewhere easy to find.</p></article>
+            <article><span class="step-number">03</span><h3>Launch</h3><p>Open <code>Nova Game Hub.exe</code> and jump in.</p></article>
+          </div>
+          <p class="requirement-note">Nova reads your local Steam library. Steam must be installed to install or launch games.</p>
+        </section>
+      </main>
+
+      <footer class="footer section-wrap">
+        <a class="brand footer-brand" href="#top"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>NOVA<span class="brand-light">/</span></span></a>
+        <span class="footer-copy">A little more game time. © <span id="year">2026</span> Nova Game Hub</span>
+        <a class="footer-github" href="https://github.com/korehacks/Nova-Game-Hub/releases/tag/beta">View release notes <span aria-hidden="true">↗</span></a>
+      </footer>
+    </div>
+    <script src="script.js"></script>
+  </body>
+</html>

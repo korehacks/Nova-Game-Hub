@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080a12" />
+    <meta name="description" content="Try the real Nova Game Hub interface in your browser before downloading the Windows beta." />
+    <title>Try Nova — Interactive Preview</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="ps5-style.css" />
+    <link rel="stylesheet" href="demo-page.css" />
+  </head>
+  <body>
+    <div class="site-shell demo-page-shell">
+      <header class="topbar">
+        <a class="brand" href="index.html" aria-label="Nova Game Hub home">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>NOVA<span class="brand-light">/</span></span>
+        </a>
+        <nav class="nav-links" aria-label="Main navigation">
+          <a href="index.html">Home</a>
+          <a href="#try-nova" aria-current="page">Try the UI</a>
+        </nav>
+        <a class="nav-download" href="https://github.com/korehacks/Nova-Game-Hub/releases/download/beta/Nova.Game.Hub.zip">
+          <span>Download beta</span><span aria-hidden="true">↗</span>
+        </a>
+      </header>
+
+      <main class="demo-page-main" id="try-nova">
+        <section class="demo-page-intro section-wrap">
+          <a class="demo-back-link" href="index.html"><span aria-hidden="true">←</span> BACK TO NOVA</a>
+          <div class="section-kicker"><span>INTERACTIVE PREVIEW</span><span class="kicker-line"></span><span>REAL NOVA UI</span></div>
+          <div class="demo-page-heading">
+            <div><h1>Take a lap<br /><em>around Nova.</em></h1></div>
+            <p>This is the actual Nova app interface running in your browser, with demo library data. Try the Home, Library, Store, and Downloads screens.</p>
+          </div>
+
+          <div class="app-frame">
+            <div class="app-frame-bar">
+              <span class="app-frame-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="app-frame-title">NOVA GAME HUB <i>/</i> LIVE PREVIEW</span>
+              <div class="app-frame-tools">
+                <button class="preview-focus" id="focusPreview" type="button" title="Focus the preview for keyboard or controller input">Focus preview</button>
+                <button class="preview-fullscreen" id="fullscreenPreview" type="button" title="Enter fullscreen" aria-label="Enter fullscreen">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" /></svg>
+                  <span>Fullscreen</span>
+                </button>
+              </div>
+            </div>
+            <iframe
+              class="app-preview"
+              id="appPreview"
+              src="app/index.html"
+              title="Interactive Nova Game Hub app preview"
+              allow="fullscreen; gamepad"
+              tabindex="0"
+              loading="eager"
+            ></iframe>
+          </div>
+          <div class="demo-controller-note"><span class="controller-orbit" aria-hidden="true">⌖</span><span><b>Keyboard + controller supported</b><small>Connect a controller, then choose “Focus preview” to navigate the real app UI.</small></span><span class="controller-types">Xbox · DualShock · DualSense</span></div>
+          <p class="demo-disclaimer">The preview runs the project’s real app UI with demo data. Steam installs and game launching require the desktop app and Steam client.</p>
+          <div class="demo-page-download">
+            <div><span class="demo-eyebrow">READY FOR THE FULL EXPERIENCE?</span><p>Download the Nova public beta for Windows.</p></div>
+            <a class="button button-primary" href="https://github.com/korehacks/Nova-Game-Hub/releases/download/beta/Nova.Game.Hub.zip">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" /></svg>
+              Download for Windows <span class="button-arrow">↗</span>
+            </a>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer section-wrap">
+        <a class="brand footer-brand" href="index.html"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>NOVA<span class="brand-light">/</span></span></a>
+        <span class="footer-copy">Real app UI · Demo data</span>
+        <a class="footer-github" href="https://github.com/korehacks/Nova-Game-Hub/releases/tag/beta">View release notes <span aria-hidden="true">↗</span></a>
+      </footer>
+    </div>
+    <script src="script.js"></script>
+  </body>
+</html>
