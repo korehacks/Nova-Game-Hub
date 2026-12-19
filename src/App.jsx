@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEMO_LIBRARY } from './data.js';
+import navigationSound from './assets/ps5ish/audio/navigation.wav';
+import activationSound from './assets/ps5ish/audio/activation.wav';
 
 const hasApi = typeof window !== 'undefined' && Boolean(window.api);
 
@@ -63,9 +65,7 @@ function cleanSteamHtml(html) {
 }
 
 function useSfx() {
-  const ctxRef = useRef(null);
-  const busRef = useRef(null);
-  const noiseRef = useRef(null);
+  const samplesRef = useRef({});
   const lastMoveRef = useRef(0);
   const [soundOn, setSoundOn] = useState(() => {
     try {
@@ -77,100 +77,51 @@ function useSfx() {
   const soundRef = useRef(soundOn);
   soundRef.current = soundOn;
 
-  const ensureContext = () => {
-    if (!soundRef.current) return null;
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return null;
-    if (!ctxRef.current) {
-      const ctx = new AudioContextClass();
-      const bus = ctx.createGain();
-      bus.gain.value = 0.9;
-      const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -18;
-      compressor.knee.value = 22;
-      compressor.ratio.value = 6;
-      compressor.attack.value = 0.002;
-      compressor.release.value = 0.16;
-      bus.connect(compressor).connect(ctx.destination);
-      ctxRef.current = ctx;
-      busRef.current = bus;
-
-      const length = Math.floor(ctx.sampleRate * 0.25);
-      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < length; i += 1) data[i] = Math.random() * 2 - 1;
-      noiseRef.current = buffer;
-    }
-    if (ctxRef.current.state === 'suspended') ctxRef.current.resume().catch(() => {});
-    return ctxRef.current;
-  };
-
-  const tone = (ctx, { freq, end = freq, duration = 0.08, gain = 0.03, type = 'sine', delay = 0 }) => {
-    const start = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const envelope = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, start);
-    if (end !== freq) osc.frequency.exponentialRampToValueAtTime(end, start + duration);
-    envelope.gain.setValueAtTime(0.0001, start);
-    envelope.gain.linearRampToValueAtTime(gain, start + 0.006);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(envelope).connect(busRef.current || ctx.destination);
-    osc.start(start);
-    osc.stop(start + duration + 0.02);
-  };
-
-  const air = (ctx, { duration = 0.06, gain = 0.01, from = 2400, to = 5200, delay = 0 }) => {
-    if (!noiseRef.current) return;
-    const start = ctx.currentTime + delay;
-    const source = ctx.createBufferSource();
-    source.buffer = noiseRef.current;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.Q.value = 0.9;
-    filter.frequency.setValueAtTime(from, start);
-    filter.frequency.exponentialRampToValueAtTime(to, start + duration);
-    const envelope = ctx.createGain();
-    envelope.gain.setValueAtTime(0.0001, start);
-    envelope.gain.linearRampToValueAtTime(gain, start + 0.004);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    source.connect(filter).connect(envelope).connect(busRef.current || ctx.destination);
-    source.start(start);
-    source.stop(start + duration + 0.02);
-  };
+  /* PS5ish theme samples (MIT, David Griggs). Preload once and clone for
+     overlapping hits so rapid D-pad movement never cuts itself off. */
+  useEffect(() => {
+    const navigation = new Audio(navigationSound);
+    navigation.preload = 'auto';
+    const activation = new Audio(activationSound);
+    activation.preload = 'auto';
+    samplesRef.current = { navigation, activation };
+    return () => {
+      navigation.pause();
+      activation.pause();
+      samplesRef.current = {};
+    };
+  }, []);
 
   const playSound = (name) => {
     if (!soundRef.current) return;
     if (name === 'move') {
       const now = performance.now();
-      if (now - lastMoveRef.current < 38) return;
+      if (now - lastMoveRef.current < 34) return;
       lastMoveRef.current = now;
     }
-    const ctx = ensureContext();
-    if (!ctx) return;
+    const { navigation, activation } = samplesRef.current;
+    const sample = name === 'move' || name === 'back' || name === 'tab' ? navigation : activation;
+    if (!sample) return;
     try {
+      const node = sample.cloneNode(true);
       if (name === 'move') {
-        tone(ctx, { freq: 1568, end: 1318, duration: 0.032, gain: 0.016 });
-        air(ctx, { duration: 0.024, gain: 0.006, from: 3600, to: 6200 });
-      } else if (name === 'select') {
-        tone(ctx, { freq: 783.99, end: 1046.5, duration: 0.075, gain: 0.024, type: 'triangle' });
-        tone(ctx, { freq: 1568, duration: 0.05, gain: 0.008, delay: 0.018 });
-        air(ctx, { duration: 0.03, gain: 0.004, from: 2800, to: 4800 });
+        node.volume = 0.26;
       } else if (name === 'back') {
-        tone(ctx, { freq: 659.25, end: 440, duration: 0.1, gain: 0.02 });
-        tone(ctx, { freq: 440, end: 329.63, duration: 0.11, gain: 0.014, delay: 0.055 });
+        node.volume = 0.34;
+        node.playbackRate = 0.8;
       } else if (name === 'tab') {
-        air(ctx, { duration: 0.14, gain: 0.011, from: 700, to: 2600 });
-        tone(ctx, { freq: 880, end: 1174.66, duration: 0.065, gain: 0.014, delay: 0.015 });
-      } else if (name === 'install') {
-        tone(ctx, { freq: 523.25, end: 783.99, duration: 0.12, gain: 0.02, type: 'triangle' });
-        tone(ctx, { freq: 783.99, end: 1046.5, duration: 0.14, gain: 0.017, type: 'triangle', delay: 0.1 });
+        node.volume = 0.3;
+        node.playbackRate = 1.12;
       } else if (name === 'boot') {
-        tone(ctx, { freq: 130.81, end: 261.63, duration: 0.62, gain: 0.028, type: 'triangle' });
-        tone(ctx, { freq: 261.63, end: 523.25, duration: 0.56, gain: 0.019, delay: 0.14 });
-        tone(ctx, { freq: 1046.5, duration: 0.34, gain: 0.006, delay: 0.42 });
-        air(ctx, { duration: 0.5, gain: 0.004, from: 400, to: 2400, delay: 0.05 });
+        node.volume = 0.55;
+        node.playbackRate = 0.82;
+      } else if (name === 'install') {
+        node.volume = 0.52;
+      } else {
+        node.volume = 0.44;
       }
+      const played = node.play();
+      if (played?.catch) played.catch(() => {});
     } catch {
       // Audio is optional.
     }
@@ -297,6 +248,28 @@ const GamepadIcon = () => (
   </svg>
 );
 
+const KeyboardIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <rect x="2.5" y="6" width="19" height="12" rx="2.4" />
+    <path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M6.5 13.5h.01M10 13.5h.01M13.5 13.5h.01M17 13.5h.01M8 16.5h8" />
+  </svg>
+);
+
+const SteamIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7">
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="15.2" cy="8.8" r="2.1" />
+    <path d="M3.6 14.2l5-2.1 2.3 3.1 3.9-1" />
+  </svg>
+);
+
+const EditIcon = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9">
+    <path d="M4 20h4L20 8l-4-4L4 16v4Z" />
+    <path d="M14 6l4 4" />
+  </svg>
+);
+
 function Topbar({
   view,
   onNavigate,
@@ -308,11 +281,12 @@ function Topbar({
   onToggleSound,
   controllerConnected,
   downloadCount,
+  profile,
+  onLaunchSteam,
 }) {
   const tabs = [
-    ['home', 'Games'],
+    ['home', 'Home'],
     ['library', 'Library'],
-    ['store', 'Store'],
     ['downloads', 'Downloads'],
   ];
 
@@ -342,13 +316,22 @@ function Topbar({
           <VolumeIcon on={soundOn} />
         </button>
         <span className="clock">{clock}</span>
+        <button className="icon-btn" onClick={onLaunchSteam} aria-label="Launch Steam" title="Launch Steam">
+          <SteamIcon />
+        </button>
         <button className="icon-btn" onClick={onFullscreen} aria-label="Toggle fullscreen">
           <ExpandIcon />
         </button>
         <button className="icon-btn" onClick={onClose} aria-label="Close">
           <PowerIcon />
         </button>
-        <div className="avatar" title="Steam local profile">N</div>
+        <button className="avatar" onClick={onLaunchSteam} title={profile?.personaName ? `${profile.personaName} · Steam profile` : 'Steam profile'}>
+          {profile?.avatar ? (
+            <img src={profile.avatar} alt="" />
+          ) : (
+            <span>{(profile?.personaName || 'N').slice(0, 1).toUpperCase()}</span>
+          )}
+        </button>
       </div>
     </header>
   );
@@ -390,14 +373,14 @@ function RecentStrip({ games, selectedId, onSelect, onLibrary }) {
   );
 }
 
-function HomeScreen({ game, onPrimary, onBrowse }) {
+function HomeScreen({ game, onPrimary, onBrowse, onEditExe, exeInfo }) {
   if (!game) {
     return (
       <main className="home-screen">
         <div className="hero-lockup">
           <span className="eyebrow">Nova Game Hub</span>
           <h1 className="game-title">No games installed</h1>
-          <p className="hero-genres">Open the Store, pick something, and it will show up here.</p>
+          <p className="hero-genres">Open the Store below, pick something, and it will show up here.</p>
           <div className="hero-actions">
             <button className="pill pill--play" onClick={onBrowse}>Browse Store</button>
           </div>
@@ -407,6 +390,8 @@ function HomeScreen({ game, onPrimary, onBrowse }) {
   }
 
   const genres = game.genres?.length ? game.genres.join('  •  ') : 'Installed on this PC';
+  const progress = Math.round((game.progress || 0) * 100);
+  const exeName = exeInfo?.exe ? exeInfo.exe.split(/[\\/]/).pop() : null;
 
   return (
     <main className="home-screen">
@@ -416,7 +401,7 @@ function HomeScreen({ game, onPrimary, onBrowse }) {
         <div className="hero-actions">
           <button className="pill pill--play" onClick={() => onPrimary(game)}>
             <span>▶</span>
-            Play Game
+            {game.downloading ? 'View download' : 'Play Game'}
           </button>
           <button className="pill pill--round" onClick={() => onBrowse(game)} aria-label="Open Store page">
             …
@@ -425,9 +410,9 @@ function HomeScreen({ game, onPrimary, onBrowse }) {
       </div>
 
       <aside className="info-card">
-        <div className="info-card__status">
-          <span className="status-led on" />
-          Installed
+        <div className={`info-card__status ${game.downloading ? 'busy' : ''}`}>
+          <span className={`status-led ${game.downloading ? '' : 'on'}`} />
+          {game.downloading ? `Downloading ${progress}%` : 'Installed'}
         </div>
         <div className="info-card__row">
           <span>Genres</span>
@@ -447,6 +432,19 @@ function HomeScreen({ game, onPrimary, onBrowse }) {
             <b>{game.developers[0]}</b>
           </div>
         )}
+        <div className="info-card__row info-card__exe">
+          <span>Executable</span>
+          <b title={exeInfo?.exe || 'Detected automatically'}>{exeName || 'Auto-detect'}</b>
+          <button
+            type="button"
+            className="info-card__edit"
+            onClick={() => onEditExe(game)}
+            aria-label="Change the game executable"
+            title="Change the game executable"
+          >
+            <EditIcon />
+          </button>
+        </div>
       </aside>
     </main>
   );
@@ -461,7 +459,14 @@ function GameTile({ game, selected, onSelect }) {
           alt=""
           fallback={<FallbackArt game={game} />}
         />
-        <span className="tile-status on">Installed</span>
+        <span className={`tile-status ${game.downloading ? 'busy' : 'on'}`}>
+          {game.downloading ? `Downloading ${Math.round((game.progress || 0) * 100)}%` : 'Installed'}
+        </span>
+        {game.downloading && (
+          <span className="tile-progress" aria-hidden="true">
+            <i style={{ width: `${Math.round((game.progress || 0) * 100)}%` }} />
+          </span>
+        )}
         <span className="game-tile__action" aria-hidden="true">▶</span>
       </button>
       <div className="game-tile__footer">
@@ -471,7 +476,7 @@ function GameTile({ game, selected, onSelect }) {
   );
 }
 
-function LibraryScreen({ games, query, setQuery, selectedId, onSelect, searchRef, profile }) {
+function LibraryScreen({ games, query, setQuery, selectedId, onSelect, searchRef, profile, onKeyboard }) {
   const filtered = useMemo(
     () => games.filter((game) => game.name.toLowerCase().includes(query.toLowerCase())),
     [games, query],
@@ -487,13 +492,25 @@ function LibraryScreen({ games, query, setQuery, selectedId, onSelect, searchRef
             <p>{games.length} {games.length === 1 ? 'game' : 'games'} downloaded</p>
           </div>
           <div className="library-controls">
-            <input
-              ref={searchRef}
-              className="console-search"
-              placeholder="Filter installed games"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
+            <div className="library-search">
+              <input
+                ref={searchRef}
+                className="console-search"
+                data-osk="library"
+                placeholder="Filter installed games"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <button
+                type="button"
+                className="search-keyboard"
+                onClick={onKeyboard}
+                aria-label="Open on-screen keyboard"
+                title="On-screen keyboard"
+              >
+                <KeyboardIcon />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -537,6 +554,7 @@ function PriceTag({ item, className = '' }) {
 
 function StoreCard({ item, ownedGame, onOpen }) {
   const installed = Boolean(ownedGame?.installed);
+  const downloading = Boolean(ownedGame?.downloading);
 
   return (
     <button className="store-card" data-appid={item.appid} onClick={() => onOpen(item.appid)}>
@@ -548,8 +566,8 @@ function StoreCard({ item, ownedGame, onOpen }) {
         />
         <PriceTag item={item} className="store-card__price" />
         {ownedGame && (
-          <span className={`tile-status ${installed ? 'on' : ''}`}>
-            {installed ? 'Installed' : 'In library'}
+          <span className={`tile-status ${installed ? 'on' : downloading ? 'busy' : ''}`}>
+            {installed ? 'Installed' : downloading ? `${Math.round((ownedGame.progress || 0) * 100)}%` : 'In library'}
           </span>
         )}
       </span>
@@ -583,7 +601,7 @@ function StoreRail({ title, subtitle, items, ownedById, onOpen }) {
   );
 }
 
-function StoreScreen({
+function HomeStore({
   featured,
   featuredLoading,
   featuredError,
@@ -596,21 +614,23 @@ function StoreScreen({
   ownedById,
   onRetry,
   profile,
+  onKeyboard,
 }) {
   const banner = featured?.specials?.[0] || featured?.topSellers?.[0] || null;
 
   return (
-    <div className="screen-scroll store-scroll">
+    <section className="home-store" id="home-store">
       <div className="screen-inner">
         <header className="screen-header store-header">
           <div>
-            <span className="eyebrow">Steam · In-app</span>
+            <span className="eyebrow">Steam Store · In-app</span>
             <h1>Store</h1>
-            <p>Search every Steam game, read about it, and install without leaving Nova.</p>
+            <p>Search every Steam game, read about it, and download it in the background without leaving Nova.</p>
           </div>
           <div className="store-search">
             <input
               className="console-search store-search-input"
+              data-osk="store"
               placeholder="Search all of Steam"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -618,6 +638,15 @@ function StoreScreen({
                 if (event.key === 'Enter') onSearch(query);
               }}
             />
+            <button
+              type="button"
+              className="search-keyboard"
+              onClick={onKeyboard}
+              aria-label="Open on-screen keyboard"
+              title="On-screen keyboard"
+            >
+              <KeyboardIcon />
+            </button>
             <button className="store-search__button" onClick={() => onSearch(query)}>Search</button>
           </div>
         </header>
@@ -722,13 +751,14 @@ function StoreScreen({
           </>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 
-function StoreDetail({ app, ownedGame, loading, onClose, onBuy, onInstall, onPlay, onWeb }) {
+function StoreDetail({ app, ownedGame, loading, onClose, onBuy, onInstall, onPlay, onWeb, onDownloads }) {
   const appid = app?.appid;
   const installed = Boolean(ownedGame?.installed);
+  const downloading = Boolean(ownedGame?.downloading);
   const owned = Boolean(ownedGame);
   const free = Boolean(app?.isFree) || app?.price === 0;
   const scrollRef = useRef(null);
@@ -773,7 +803,11 @@ function StoreDetail({ app, ownedGame, loading, onClose, onBuy, onInstall, onPla
                 </p>
 
                 <div className="store-detail__buyrow">
-                  {installed ? (
+                  {downloading ? (
+                    <button className="pill pill--play" onClick={onDownloads}>
+                      <span>↓</span> Downloading {Math.round((ownedGame.progress || 0) * 100)}%
+                    </button>
+                  ) : installed ? (
                     <button className="pill pill--play" onClick={() => onPlay({ appid: app.appid, name: app.name })}>
                       <span>▶</span> Play Game
                     </button>
@@ -890,7 +924,7 @@ function DownloadRow({ state, game }) {
         <div className="download-card__meta">
           {formatBytes(state.bytesDownloaded)} of {formatBytes(state.bytesToDownload)}
           <span> • </span>
-          {state.updating ? 'Updating via Steam' : 'Downloading via Steam'}
+          {state.updating ? 'Updating in the background' : 'Downloading in the background'}
         </div>
       </div>
     </article>
@@ -919,17 +953,17 @@ function DownloadsScreen({ downloads, waiting, readyGames, library, onInstall, p
       <div className="screen-inner">
         <header className="screen-header">
           <div>
-            <span className="eyebrow">Steam download manager</span>
+            <span className="eyebrow">Download manager</span>
             <h1>Downloads</h1>
             <p>
               {downloads.length || waiting.length
-                ? `${downloads.length + waiting.length} active · Nova tracks Steam’s transfer live`
+                ? `${downloads.length + waiting.length} active · background transfer, live progress`
                 : 'Nothing transferring right now'}
             </p>
           </div>
         </header>
 
-        {!profile.found && <div className="console-notice">Steam was not detected — installs need the Steam client.</div>}
+        {!profile.found && <div className="console-notice">Steam was not detected — installs need Steam installed and signed in.</div>}
 
         {downloads.length > 0 && (
           <section className="downloads-active">
@@ -952,7 +986,7 @@ function DownloadsScreen({ downloads, waiting, readyGames, library, onInstall, p
                     <b>{item.name}</b>
                     <span className="boot-spinner" />
                   </div>
-                  <div className="download-card__meta">Waiting for Steam to start the download…</div>
+                  <div className="download-card__meta">Queued — Nova is starting the background download…</div>
                 </div>
               </article>
             ))}
@@ -986,26 +1020,28 @@ function DownloadsScreen({ downloads, waiting, readyGames, library, onInstall, p
   );
 }
 
-function HintBar({ view, controllerConnected, detailOpen }) {
-  const keyboard = detailOpen
-    ? [['Esc', 'Back'], ['Enter', 'Select'], ['↑ ↓', 'Scroll']]
-    : view === 'home'
-      ? [['◀ ▶', 'Select'], ['Enter', 'Play'], ['L', 'Library'], ['S', 'Store'], ['D', 'Downloads'], ['F11', 'Fullscreen']]
-      : view === 'library'
-        ? [['Esc', 'Back'], ['Enter', 'Open'], ['S', 'Store'], ['D', 'Downloads'], ['F11', 'Fullscreen']]
-        : view === 'store'
-          ? [['Esc', 'Back'], ['Enter', 'Details'], ['D', 'Downloads'], ['F11', 'Fullscreen']]
+function HintBar({ view, controllerConnected, detailOpen, keyboardOpen }) {
+  const keyboard = keyboardOpen
+    ? [['Arrows', 'Move'], ['Enter', 'Type'], ['Esc', 'Close']]
+    : detailOpen
+      ? [['Esc', 'Back'], ['Enter', 'Select'], ['↑ ↓', 'Scroll']]
+      : view === 'home'
+        ? [['◀ ▶', 'Select'], ['Enter', 'Play'], ['S', 'Store'], ['L', 'Library'], ['D', 'Downloads'], ['F11', 'Fullscreen']]
+        : view === 'library'
+          ? [['Esc', 'Back'], ['Enter', 'Open'], ['S', 'Store'], ['D', 'Downloads'], ['F11', 'Fullscreen']]
           : [['Esc', 'Back'], ['Enter', 'Install'], ['S', 'Store'], ['F11', 'Fullscreen']];
 
-  const gamepad = detailOpen
-    ? [['✕', 'Select'], ['○', 'Back'], ['D-Pad', 'Navigate']]
-    : [
-        ['D-Pad / Stick', 'Navigate'],
-        ['✕', 'Select'],
-        ['○', 'Back'],
-        ['□', 'Install'],
-        ['L1 / R1', 'Tabs'],
-      ];
+  const gamepad = keyboardOpen
+    ? [['D-Pad', 'Move'], ['✕', 'Type'], ['○', 'Close']]
+    : detailOpen
+      ? [['✕', 'Select'], ['○', 'Back'], ['D-Pad', 'Navigate']]
+      : [
+          ['D-Pad / Stick', 'Navigate'],
+          ['✕', 'Select'],
+          ['○', 'Back'],
+          ['□', 'Install'],
+          ['L1 / R1', 'Tabs'],
+        ];
 
   const hints = controllerConnected ? gamepad : keyboard;
 
@@ -1029,6 +1065,97 @@ function BootScreen() {
   );
 }
 
+const OSK_LETTERS = [
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+  ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+  ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
+  ['z', 'x', 'c', 'v', 'b', 'n', 'm'],
+];
+
+const OSK_SYMBOLS = [
+  ['!', '@', '#', '$', '%', '^', '&', '*', '(', ')'],
+  ['-', '_', '=', '+', '[', ']', '{', '}', '\\', '|'],
+  [';', ':', "'", '"', ',', '.', '<', '>', '/', '?'],
+  ['~', '`', '€', '£', '¥', '©', '®', '™', '°', '•'],
+];
+
+function OnScreenKeyboard({
+  target,
+  value,
+  shift,
+  symbols,
+  onKey,
+  onBackspace,
+  onClear,
+  onToggleShift,
+  onToggleSymbols,
+  onClose,
+  onDone,
+}) {
+  const rows = symbols ? OSK_SYMBOLS : OSK_LETTERS;
+  const title = target === 'store' ? 'Search all of Steam' : 'Filter your library';
+  const placeholder = target === 'store' ? 'Type a game name' : 'Type a filter';
+
+  return (
+    <div className="osk" role="dialog" aria-modal="true" aria-label="On-screen keyboard">
+      <div className="osk__panel">
+        <div className="osk__header">
+          <div>
+            <span className="eyebrow">On-screen keyboard</span>
+            <h2>{title}</h2>
+          </div>
+          <button className="osk__close" onClick={onClose} aria-label="Close keyboard">✕</button>
+        </div>
+
+        <div className={`osk__preview ${value ? '' : 'empty'}`} aria-live="polite">
+          <span>{value || placeholder}</span>
+          <i className="osk__caret" aria-hidden="true" />
+        </div>
+
+        <div className="osk__rows">
+          {rows.map((row, rowIndex) => (
+            <div className="osk__row" key={rowIndex}>
+              {row.map((key) => {
+                const char = shift && /^[a-z]$/.test(key) ? key.toUpperCase() : key;
+                return (
+                  <button key={key} className="osk-key" onClick={() => onKey(char)} aria-label={char}>
+                    {char}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          <div className="osk__row">
+            <button
+              className={`osk-key osk-key--wide ${shift ? 'active' : ''}`}
+              onClick={onToggleShift}
+              aria-label="Toggle uppercase"
+            >
+              ⇧
+            </button>
+            <button
+              className={`osk-key osk-key--wide ${symbols ? 'active' : ''}`}
+              onClick={onToggleSymbols}
+              aria-label="Toggle numbers and symbols"
+            >
+              {symbols ? 'ABC' : '123'}
+            </button>
+            <button className="osk-key osk-key--space" onClick={() => onKey(' ')} aria-label="Space">space</button>
+            <button className="osk-key osk-key--wide" onClick={onBackspace} aria-label="Backspace">⌫</button>
+          </div>
+        </div>
+
+        <div className="osk__actions">
+          <button className="osk__action" onClick={onClear}>Clear</button>
+          <button className="osk__action osk__action--primary" onClick={onDone}>Done</button>
+        </div>
+
+        <p className="osk__hint">D-Pad / arrows to move · Cross / Enter to type · Circle / Esc to close</p>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [view, setView] = useState('home');
   const [profile, setProfile] = useState({ found: false, path: null, library: [] });
@@ -1048,6 +1175,10 @@ export default function App() {
   const [storeResults, setStoreResults] = useState(null);
   const [storeSearching, setStoreSearching] = useState(false);
   const [storeDetail, setStoreDetail] = useState(null);
+  const [exeInfo, setExeInfo] = useState(null);
+  const [oskTarget, setOskTarget] = useState(null);
+  const [oskShift, setOskShift] = useState(false);
+  const [oskSymbols, setOskSymbols] = useState(false);
   const { soundOn, playSound, toggleSound } = useSfx();
 
   const scannedRef = useRef(false);
@@ -1060,15 +1191,75 @@ export default function App() {
 
   const demoMode = !loading && !profile.found && profile.library.length === 0;
   const allGames = profile.library.length ? profile.library : demoMode ? DEMO_LIBRARY : [];
-  const installedGames = useMemo(() => allGames.filter((game) => game.installed), [allGames]);
-  const readyGames = useMemo(() => allGames.filter((game) => !game.installed), [allGames]);
-  const ownedById = useMemo(() => new Map(allGames.map((game) => [game.appid, game])), [allGames]);
+
+  const stateById = useMemo(
+    () => new Map(installStates.map((state) => [String(state.appid), state])),
+    [installStates],
+  );
+
+  // Games with a manifest (installed or still downloading) belong in the
+  // library; live manifest state keeps their progress current between scans.
+  const libraryGames = useMemo(() => {
+    return allGames
+      .map((game) => {
+        const state = stateById.get(String(game.appid));
+        if (!state) return game;
+        return {
+          ...game,
+          installed: state.installed,
+          downloading: !state.installed && (state.updating || state.bytesToDownload > 0 || state.bytesDownloaded > 0),
+          progress: state.progress,
+          bytesDownloaded: state.bytesDownloaded,
+          bytesToDownload: state.bytesToDownload,
+        };
+      })
+      .filter((game) => game.installed || game.downloading);
+  }, [allGames, stateById]);
+
+  const installedGames = useMemo(() => libraryGames.filter((game) => game.installed), [libraryGames]);
+  const readyGames = useMemo(
+    () => allGames.filter((game) => {
+      const state = stateById.get(String(game.appid));
+      if (!state) return !game.installed && !game.downloading;
+      const downloading = !state.installed && (state.updating || state.bytesToDownload > 0 || state.bytesDownloaded > 0);
+      return !state.installed && !downloading;
+    }),
+    [allGames, stateById],
+  );
+  const ownedById = useMemo(() => new Map(allGames.map((game) => {
+    const state = stateById.get(String(game.appid));
+    if (!state) return [game.appid, game];
+    return [game.appid, {
+      ...game,
+      installed: state.installed,
+      downloading: !state.installed && (state.updating || state.bytesToDownload > 0 || state.bytesDownloaded > 0),
+      progress: state.progress,
+    }];
+  })), [allGames, stateById]);
 
   const selectedGame = useMemo(() => {
-    return installedGames.find((game) => game.appid === selectedAppid) || installedGames[0] || null;
-  }, [installedGames, selectedAppid]);
+    return libraryGames.find((game) => game.appid === selectedAppid) || libraryGames[0] || null;
+  }, [libraryGames, selectedAppid]);
 
-  const recent = useMemo(() => installedGames.slice(0, 16), [installedGames]);
+  const recent = useMemo(() => libraryGames.slice(0, 16), [libraryGames]);
+
+  useEffect(() => {
+    if (!hasApi || !selectedGame?.appid) {
+      setExeInfo(null);
+      return undefined;
+    }
+    let alive = true;
+    window.api.steam.gameExe(selectedGame.appid)
+      .then((info) => {
+        if (alive) setExeInfo({ appid: String(selectedGame.appid), ...info });
+      })
+      .catch(() => {
+        if (alive) setExeInfo(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [selectedGame?.appid]);
 
   const downloads = useMemo(
     () => installStates.filter((state) => state.updating || state.bytesDownloaded < state.bytesToDownload),
@@ -1100,9 +1291,9 @@ export default function App() {
 
   useEffect(() => {
     if (loading) return;
-    if (selectedAppid && installedGames.some((game) => game.appid === selectedAppid)) return;
-    setSelectedAppid(installedGames[0]?.appid || null);
-  }, [loading, installedGames, selectedAppid]);
+    if (selectedAppid && libraryGames.some((game) => game.appid === selectedAppid)) return;
+    setSelectedAppid(libraryGames[0]?.appid || null);
+  }, [loading, libraryGames, selectedAppid]);
 
   const mergeDetails = (base, detailMap) => {
     const merged = base.map((game) => {
@@ -1198,7 +1389,7 @@ export default function App() {
   }, [installStates]);
 
   useEffect(() => {
-    if (view !== 'store' || storeFeatured || storeFeaturedLoading || !hasApi) return;
+    if (view !== 'home' || storeFeatured || storeFeaturedLoading || !hasApi) return;
     setStoreFeaturedLoading(true);
     setStoreFeaturedError('');
     window.api.steam.storeFeatured()
@@ -1230,7 +1421,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (view !== 'store' || !hasApi) return undefined;
+    if (view !== 'home' || !hasApi) return undefined;
     const text = storeQuery.trim();
     if (!text) {
       setStoreResults(null);
@@ -1253,8 +1444,42 @@ export default function App() {
       setToast('Launch requires running inside Electron');
       return;
     }
+    if (game.downloading) {
+      setView('downloads');
+      setToast(`${game.name} is downloading — ${Math.round((game.progress || 0) * 100)}%`);
+      return;
+    }
     const result = await window.api.steam.launch(game.appid);
-    setToast(result.ok ? `Launching ${game.name} in Steam…` : `Could not launch: ${result.error}`);
+    if (result.ok) {
+      setToast(result.direct ? `Launching ${game.name}…` : `Launching ${game.name} with Steam…`);
+    } else {
+      setToast(`Could not launch: ${result.error}`);
+    }
+  };
+
+  const launchSteamClient = async () => {
+    playSound('select');
+    if (!hasApi) return;
+    const result = await window.api.steam.launchSteam();
+    setToast(result.ok ? 'Opening Steam…' : `Could not open Steam: ${result.error}`);
+  };
+
+  const editGameExe = async (game) => {
+    if (!hasApi || !game?.appid) return;
+    playSound('select');
+    const picked = await window.api.steam.pickGameExe(game.appid);
+    if (!picked.ok) {
+      if (!picked.canceled) setToast(`Could not pick an executable: ${picked.error}`);
+      return;
+    }
+    const saved = await window.api.steam.setGameExe(game.appid, picked.path);
+    if (!saved.ok) {
+      setToast(`Could not save executable: ${saved.error}`);
+      return;
+    }
+    const info = await window.api.steam.gameExe(game.appid);
+    setExeInfo({ appid: String(game.appid), ...info });
+    setToast(`Executable for ${game.name} updated.`);
   };
 
   const installGame = async (game) => {
@@ -1267,7 +1492,7 @@ export default function App() {
     if (result.ok) {
       setStoreDetail(null);
       setPendingInstalls((current) => (current.includes(game.appid) ? current : [...current, game.appid]));
-      setToast(`Starting ${game.name || 'download'} in Steam — progress shows here.`);
+      setToast(`Downloading ${game.name || 'game'} in the background — progress shows here.`);
       setView('downloads');
     } else {
       setToast(`Could not install: ${result.error}`);
@@ -1300,7 +1525,7 @@ export default function App() {
     const request = detailRequestRef.current + 1;
     detailRequestRef.current = request;
     setStoreDetail({ appid: String(appid), loading: true });
-    setView('store');
+    setView('home');
     try {
       const data = await window.api.steam.storeApp(appid);
       if (detailRequestRef.current !== request) return;
@@ -1317,7 +1542,8 @@ export default function App() {
 
   const primary = (game) => {
     if (!game) return;
-    if (game.installed) launchGame(game);
+    if (game.downloading) launchGame(game);
+    else if (game.installed) launchGame(game);
     else installGame(game);
   };
 
@@ -1328,6 +1554,7 @@ export default function App() {
     '.topbar .icon-btn',
     '.recent-tile',
     '.home-screen .pill',
+    '.info-card__edit',
     '.library-controls .console-search',
     '.game-tile__art',
     '.store-search-input',
@@ -1337,6 +1564,9 @@ export default function App() {
     '.store-close',
     '.store-detail .pill',
     '.ready-card',
+    '.osk-key',
+    '.osk__action',
+    '.osk__close',
   ].join(',');
 
   const navFocus = (element, source = 'keyboard') => {
@@ -1352,7 +1582,7 @@ export default function App() {
   };
 
   const getFocusables = () => {
-    const scope = document.querySelector('.store-detail') || document.querySelector('.console');
+    const scope = document.querySelector('.osk') || document.querySelector('.store-detail') || document.querySelector('.console');
     if (!scope) return [];
     return Array.from(scope.querySelectorAll(NAV_SELECTOR)).filter(
       (element) => element.offsetParent !== null && !element.disabled && element.getBoundingClientRect().width > 0,
@@ -1411,7 +1641,7 @@ export default function App() {
 
     // No focus target in that direction: scroll long store/detail pages.
     if (dy) {
-      const scroller = current.closest('.store-detail__scroll, .screen-scroll');
+      const scroller = current.closest('.store-detail__scroll, .screen-scroll, .home-scroll');
       if (scroller) {
         scroller.scrollBy({ top: dy * 280, behavior: 'smooth' });
         playSound('move');
@@ -1420,6 +1650,7 @@ export default function App() {
   };
 
   const changeView = (next) => {
+    if (oskTarget) setOskTarget(null);
     if (storeDetail) setStoreDetail(null);
     if (next === view) return;
     setView(next);
@@ -1437,6 +1668,10 @@ export default function App() {
 
   const back = () => {
     playSound('back');
+    if (oskTarget) {
+      closeOsk();
+      return;
+    }
     if (storeDetail) {
       closeStoreDetail();
       return;
@@ -1445,13 +1680,22 @@ export default function App() {
   };
 
   const cycleTab = (direction) => {
-    const order = ['home', 'library', 'store', 'downloads'];
+    if (oskTarget) setOskTarget(null);
+    const order = ['home', 'library', 'downloads'];
     const index = Math.max(0, order.indexOf(view));
     changeView(order[(index + direction + order.length) % order.length]);
   };
 
   const confirmFocused = () => {
     const active = document.activeElement;
+    if (oskTarget && !active?.matches?.('.osk-key, .osk__action, .osk__close')) {
+      navFocus(document.querySelector('.osk-key'));
+      return;
+    }
+    if (active?.tagName === 'INPUT') {
+      openOsk(active.dataset.osk || 'library');
+      return;
+    }
     if (active?.matches?.('.recent-tile')) {
       const game = installedGames.find((item) => item.appid === active.dataset.appid);
       if (game) {
@@ -1469,16 +1713,18 @@ export default function App() {
   };
 
   const secondaryAction = () => {
+    if (oskTarget) return;
     const appid = document.activeElement?.closest?.('[data-appid]')?.dataset.appid;
     const game = allGames.find((item) => item.appid === appid) || selectedGame;
     if (game) installGame(game);
   };
 
   const storeAction = () => {
+    if (oskTarget) return;
     const detailAppid = storeDetail?.appid;
     const appid = detailAppid || document.activeElement?.closest?.('[data-appid]')?.dataset.appid;
     if (appid) openWebStore({ appid });
-    else setView('store');
+    else focusStoreSearch();
   };
 
   const focusForView = (targetView) => {
@@ -1487,28 +1733,22 @@ export default function App() {
       navFocus(tile || document.querySelector('.home-screen .pill'));
     } else if (targetView === 'library') {
       navFocus(document.querySelector('.library-grid .game-tile__art') || document.querySelector('.library-controls .console-search'));
-    } else if (targetView === 'store') {
-      navFocus(
-        document.querySelector('.store-feature')
-          || document.querySelector('.store-grid .store-card, .rail__row .store-card')
-          || document.querySelector('.store-search__button'),
-      );
     } else {
       navFocus(document.querySelector('.ready-card') || document.querySelector('.download-card'));
     }
   };
 
   useEffect(() => {
-    if (loading || focusKeyRef.current === view) return undefined;
+    if (loading || oskTarget || focusKeyRef.current === view) return undefined;
     focusKeyRef.current = view;
     const timer = setTimeout(() => focusForView(view), 190);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, loading]);
+  }, [view, loading, oskTarget]);
 
   // When a detail sheet opens or finishes loading, put controller focus inside it.
   useEffect(() => {
-    if (!storeDetail || storeDetail.loading) return;
+    if (!storeDetail || storeDetail.loading || oskTarget) return;
     if (pointerModeRef.current) return;
     const target = document.querySelector('.store-detail .pill--play, .store-detail .pill--buy, .store-close');
     if (target) setTimeout(() => navFocus(target), 30);
@@ -1516,11 +1756,68 @@ export default function App() {
   }, [storeDetail?.appid, storeDetail?.loading]);
 
   const focusStoreSearch = () => {
-    changeView('store');
+    if (view !== 'home') changeView('home');
     setTimeout(() => {
       document.documentElement.classList.remove('pointer-mode');
+      document.getElementById('home-store')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
       document.querySelector('.store-search-input')?.focus();
-    }, 160);
+    }, 200);
+  };
+
+  /* ── Built-in on-screen keyboard (controller text entry) ───── */
+
+  const oskValue = oskTarget === 'store' ? storeQuery : query;
+  const setOskValue = oskTarget === 'store' ? setStoreQuery : setQuery;
+
+  const oskInputSelector = (target = oskTarget) =>
+    target === 'store' ? '.store-search-input' : '.library-controls .console-search';
+
+  const openOsk = (target) => {
+    if (!target) return;
+    playSound('select');
+    if (target === 'store') {
+      if (view !== 'home') setView('home');
+      document.getElementById('home-store')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } else {
+      setView('library');
+    }
+    setOskTarget(target);
+    setOskShift(false);
+    setOskSymbols(false);
+    setTimeout(() => navFocus(document.querySelector('.osk-key')), 60);
+  };
+
+  const closeOsk = () => {
+    const target = oskTarget;
+    setOskTarget(null);
+    setTimeout(() => {
+      const input = document.querySelector(oskInputSelector(target));
+      if (input) navFocus(input);
+    }, 50);
+  };
+
+  const oskType = (char) => {
+    setOskValue((current) => `${current}${char}`.slice(0, 90));
+  };
+
+  const oskBackspace = () => {
+    setOskValue((current) => current.slice(0, -1));
+  };
+
+  const oskClear = () => {
+    setOskValue('');
+  };
+
+  const oskDone = () => {
+    const target = oskTarget;
+    const text = (target === 'store' ? storeQuery : query).trim();
+    setOskTarget(null);
+    playSound('back');
+    setTimeout(() => {
+      const input = document.querySelector(oskInputSelector(target));
+      if (input) navFocus(input);
+    }, 50);
+    if (target === 'store' && text) runStoreSearch(text);
   };
 
   /* ── Keyboard ─────────────────────────────────────────────── */
@@ -1536,6 +1833,34 @@ export default function App() {
         event.preventDefault();
         if (hasApi) window.api.window.fullscreen();
         return;
+      }
+
+      if (oskTarget) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          back();
+          return;
+        }
+        if (event.key === 'Backspace') {
+          event.preventDefault();
+          oskBackspace();
+          return;
+        }
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          confirmFocused();
+          return;
+        }
+        if (event.key === ' ') {
+          event.preventDefault();
+          oskType(' ');
+          return;
+        }
+        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          event.preventDefault();
+          oskType(event.key);
+          return;
+        }
       }
 
       if (event.key === 'Escape') {
@@ -1560,7 +1885,7 @@ export default function App() {
 
       const key = event.key.toLowerCase();
       if (key === 'l') changeView('library');
-      else if (key === 's') changeView('store');
+      else if (key === 's') focusStoreSearch();
       else if (key === 'g') changeView('home');
       else if (key === 'd') changeView('downloads');
       else if (key === 'i') secondaryAction();
@@ -1783,6 +2108,8 @@ export default function App() {
         onToggleSound={toggleSound}
         controllerConnected={controllerConnected}
         downloadCount={downloadCount}
+        profile={profile.profile}
+        onLaunchSteam={launchSteamClient}
       />
 
       {loading ? (
@@ -1790,24 +2117,43 @@ export default function App() {
       ) : (
         <>
           {view === 'home' && (
-            <>
-              <RecentStrip
-                games={recent}
-                selectedId={selectedGame?.appid}
-                onSelect={(game) => setSelectedAppid(game.appid)}
-                onLibrary={() => changeView('library')}
+            <div className="home-scroll">
+              <div className="home-top">
+                <RecentStrip
+                  games={recent}
+                  selectedId={selectedGame?.appid}
+                  onSelect={(game) => setSelectedAppid(game.appid)}
+                  onLibrary={() => changeView('library')}
+                />
+                <HomeScreen
+                  game={selectedGame}
+                  onPrimary={primary}
+                  onBrowse={(game) => (game ? openStoreApp(game.appid) : focusStoreSearch())}
+                  onEditExe={editGameExe}
+                  exeInfo={exeInfo && exeInfo.appid === String(selectedGame?.appid) ? exeInfo : null}
+                />
+              </div>
+              <HomeStore
+                featured={storeFeatured}
+                featuredLoading={storeFeaturedLoading}
+                featuredError={storeFeaturedError}
+                query={storeQuery}
+                setQuery={setStoreQuery}
+                results={storeResults}
+                searching={storeSearching}
+                onSearch={runStoreSearch}
+                onOpen={openStoreApp}
+                ownedById={ownedById}
+                onRetry={retryFeatured}
+                profile={profile}
+                onKeyboard={() => openOsk('store')}
               />
-              <HomeScreen
-                game={selectedGame}
-                onPrimary={primary}
-                onBrowse={() => changeView('store')}
-              />
-            </>
+            </div>
           )}
 
           {view === 'library' && (
             <LibraryScreen
-              games={installedGames}
+              games={libraryGames}
               query={query}
               setQuery={setQuery}
               selectedId={selectedGame?.appid}
@@ -1817,23 +2163,7 @@ export default function App() {
               }}
               searchRef={librarySearchRef}
               profile={profile}
-            />
-          )}
-
-          {view === 'store' && (
-            <StoreScreen
-              featured={storeFeatured}
-              featuredLoading={storeFeaturedLoading}
-              featuredError={storeFeaturedError}
-              query={storeQuery}
-              setQuery={setStoreQuery}
-              results={storeResults}
-              searching={storeSearching}
-              onSearch={runStoreSearch}
-              onOpen={openStoreApp}
-              ownedById={ownedById}
-              onRetry={retryFeatured}
-              profile={profile}
+              onKeyboard={() => openOsk('library')}
             />
           )}
 
@@ -1855,8 +2185,29 @@ export default function App() {
             </div>
           )}
 
-          <HintBar view={view} controllerConnected={controllerConnected} detailOpen={Boolean(storeDetail)} />
+          <HintBar
+            view={view}
+            controllerConnected={controllerConnected}
+            detailOpen={Boolean(storeDetail)}
+            keyboardOpen={Boolean(oskTarget)}
+          />
         </>
+      )}
+
+      {oskTarget && (
+        <OnScreenKeyboard
+          target={oskTarget}
+          value={oskValue}
+          shift={oskShift}
+          symbols={oskSymbols}
+          onKey={oskType}
+          onBackspace={oskBackspace}
+          onClear={oskClear}
+          onToggleShift={() => setOskShift((value) => !value)}
+          onToggleSymbols={() => setOskSymbols((value) => !value)}
+          onClose={back}
+          onDone={oskDone}
+        />
       )}
 
       {storeDetail && (
@@ -1872,6 +2223,10 @@ export default function App() {
           onInstall={installGame}
           onPlay={launchGame}
           onWeb={() => openWebStore(storeDetail)}
+          onDownloads={() => {
+            closeStoreDetail();
+            setView('downloads');
+          }}
         />
       )}
 

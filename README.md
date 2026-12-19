@@ -2,11 +2,11 @@
 
 A desktop game launcher with a console-inspired, PS5-like interface built with Electron + React. It shows only the Steam games installed on this PC, while the Store is a native in-app browser for all of Steam.
 
-> This is an original design inspired by modern console UIs. It does not include Sony branding, logos, or copyrighted artwork.
+> Nova's layout is original. Visual and audio cues are adapted from the MIT-licensed **PS5ish** Playnite theme by David Griggs, which is bundled in `ps5ish/`; see `src/assets/ps5ish/NOTICE.md`. No Sony logos or PlayStation controller fonts are included.
 
 ## Features
 
-- Full-screen, frameless console UI with PS5-style focus rings and synthesized UI sounds
+- Full-screen, frameless console UI with PS5ish focus rings, navigation/activation sounds, and Titillium Web typography
 - Games screen shows **only installed Steam games**, with hero art and a recent-games strip
 - Library screen lists installed games with cover art and filtering
 - Native in-app Steam Store: browse specials, top sellers, new releases, and coming soon
@@ -57,6 +57,7 @@ npm start
 - “Install” opens `steam://install/<appid>`; Steam handles the download and Nova polls the manifests to display live progress.
 - “Buy” opens `steam://store/<appid>` in the Steam client. “Steam page” opens the web store in the default browser.
 - Store artwork and screenshots are loaded from Steam's CDN.
+- UI audio (`navigation.wav`, `activation.wav`) and Titillium Web fonts are copied from `ps5ish/PS5ish-main` and bundled locally, so the packaged app works offline. Licensing details are in `src/assets/ps5ish/NOTICE.md`.
 
 ## Project structure
 
@@ -68,4 +69,5 @@ src/
   App.jsx        # UI views, navigation, gamepad handling, sounds
   data.js        # Demo fallback data
   styles.css     # Console-inspired theme
+  assets/ps5ish/ # PS5ish sounds, Titillium Web fonts, license notice
 ```
